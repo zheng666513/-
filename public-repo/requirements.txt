@@ -1,0 +1,39 @@
+# ---------------------------------------------------------------------------
+# B 站音频提取器 - Python 依赖
+# 安装：pip install -r requirements.txt
+# 国内网络较慢可加镜像：
+#   pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+#
+# 系统要求：Python 3.11 及以上
+#   yt-dlp / fastapi / uvicorn / pillow 的新版本都声明 requires_python>=3.11
+#   Windows 7 最高只能装 Python 3.9（3.9 已于 2025-10 停止维护），所以跑不了本项目
+# ---------------------------------------------------------------------------
+
+# Web 框架（自带 pydantic v2，无需单独安装）
+fastapi>=0.110.0
+
+# ASGI 服务器，[standard] 会额外装上 uvloop/httptools 等性能组件
+uvicorn[standard]>=0.27.0
+
+# HTTP 客户端：扫码登录要复用一个 Session（第三步换票必须同 Session 才拿得到 Set-Cookie）
+requests>=2.31.0
+
+# 二维码生成：前端 CDN 拉不到时由后端直出 SVG（可选，但强烈建议装）
+qrcode[pil]>=7.4.2
+
+# 核心下载库：解析 B 站并下载音频流
+# 注意：B 站接口变动频繁，遇到解析失败先执行 pip install -U yt-dlp 升级
+yt-dlp>=2024.8.6
+
+# 管理员一键登录：保险柜用 AES-GCM 加密存放扫码得到的凭证
+# 没装也能正常扫码登录，只是没有"输密码直接登录"这个功能
+cryptography>=42.0
+
+# ---------------------------------------------------------------------------
+# 关于并发 / 异步任务的依赖说明（v2 批量功能）：
+#   * 并发限流：asyncio.Semaphore（Python 标准库，无需额外安装）
+#   * 阻塞的 yt-dlp：asyncio.to_thread 丢线程池（标准库，无需额外安装）
+#   * 文件下载：Starlette 的 FileResponse 底层用 anyio 线程池流式发送（fastapi 自带）
+#   * aiofiles：本项目没有直接读写大文件，暂不需要；如以后改成 async 写盘再加
+#     aiofiles>=23.0
+# ---------------------------------------------------------------------------

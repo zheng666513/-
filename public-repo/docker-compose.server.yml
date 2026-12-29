@@ -1,0 +1,49 @@
+# ---------------------------------------------------------------------------
+# 服务器版 compose：后端 + 隧道（复用现有的 bili-api 命名隧道）
+#
+# 与根目录 docker-compose.yml 的区别：
+#   * 这里不用 token，而是挂载你电脑上 ~/.cloudflared 里的凭据，
+#     这样 api.example.com 这条隧道和 DNS 都不用改，迁过去即可用。
+#   * 隧道容器通过服务名 app 访问后端（同一个 compose 网络）。
+#
+# 用法（在项目根目录执行）：
+#   bash deploy/deploy.sh
+# ---------------------------------------------------------------------------
+services:
+  app:
+    build: .
+    image: bili-audio:latest
+    container_name: bili-audio
+    restart: unless-stopped
+    environment:
+      NO_BROWSER: "1"
+      HOST: "0.0.0.0"
+      PORT: "8000"
+      TZ: "Asia/Shanghai"
+      # 海外机器被 B 站 412 拦住时，填一个国内代理即可（留空则直连）
+      BILI_PROXY: "${BILI_PROXY:-}"
+    volumes:
+      - ./downloads:/app/downloads
+      - ./cookies:/app/cookies
+      - ./logs:/app/logs
+    # 不映射到宿主机公网端口，只让隧道容器访问
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: bili-audio-tunnel
+    restart: unless-stopped
+    command: tunnel --config /etc/cloudflared/config.yml --no-autoupdate run bili-api
+    volumes:
+      # 从本机 scp 过来的 cert.pem / config.yml / <隧道ID>.json
+      - ./deploy/cloudflared:/etc/cloudflared:ro
+    depends_on:
+      app:
+        condition: service_healthy

@@ -1,0 +1,14 @@
+{
+  "headers": [
+    {
+      "source": "/api/*",
+      "headers": [
+        {
+          "key": "X-BiliNode-Proxy",
+          "value": "edgeone-functions"
+        }
+      ]
+    }
+  ],
+  "outputDirectory": "dist"
+}
