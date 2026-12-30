@@ -1,0 +1,49 @@
+# ---------------------------------------------------------------------------
+# 一键部署：后端容器 + Cloudflare 隧道容器
+#
+# 用法：
+#   1) 在 Cloudflare 面板建一个隧道（类型选 Cloudflared），拿到 token
+#   2) 复制本文件旁边的 .env.example 为 .env，填入 TUNNEL_TOKEN
+#   3) docker compose up -d
+#
+# 为什么用 token 而不是 cert.pem：
+#   token 方式的隧道由 Cloudflare 托管配置，容器里不需要挂证书文件，
+#   迁移机器时只改一个环境变量，不会因为证书路径不同而启动失败。
+# ---------------------------------------------------------------------------
+services:
+  app:
+    build: .
+    image: bili-audio:latest
+    container_name: bili-audio
+    restart: unless-stopped          # 崩溃/重启机器都会自动拉起
+    environment:
+      NO_BROWSER: "1"
+      HOST: "0.0.0.0"
+      PORT: "8000"
+      TZ: "Asia/Shanghai"
+      # 可选：容器里没有系统代理，保持默认直连即可
+      # BILI_CDN_CONCURRENCY: "2"
+      # BILI_TASK_STALL_SEC: "240"
+    volumes:
+      - ./downloads:/app/downloads   # 转码产物（默认 2 小时后自动清理）
+      - ./cookies:/app/cookies       # 扫码登录态，重建容器不用重新扫码
+      - ./logs:/app/logs
+    ports:
+      # 只绑回环：外网一律走隧道，避免把 8000 直接暴露到公网
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: bili-audio-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
+    depends_on:
+      app:
+        condition: service_healthy
+    # 隧道里的 ingress 指向 http://app:8000（容器名即主机名）

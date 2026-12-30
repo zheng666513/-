@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="data:," />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>本地 M4A 转 MP4 · BiliAudio</title>
+  <script>
+    // 主题初始化：和主站共用 localStorage 的 bili_theme，切换站点不闪主题
+    (function () {
+      var theme;
+      try {
+        var saved = localStorage.getItem('bili_theme');
+        theme = saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      } catch (e) { theme = 'dark'; }
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+  <style>
+    :root {
+      --bg-page: #0b0e14;
+      --bg-card: rgba(20, 24, 33, .88);
+      --bg-soft: rgba(255, 255, 255, .035);
+      --bg-field: rgba(0, 0, 0, .35);
+      --bg-track: rgba(255, 255, 255, .10);
+      --bg-hover: rgba(255, 255, 255, .06);
+      --border: rgba(255, 255, 255, .10);
+      --border-strong: rgba(255, 255, 255, .16);
+      --text-1: rgba(255, 255, 255, .86);
+      --text-2: rgba(255, 255, 255, .62);
+      --text-3: rgba(255, 255, 255, .45);
+      --text-4: rgba(255, 255, 255, .32);
+      --shadow-card: 0 24px 70px rgba(0, 0, 0, .55);
+      --aurora-1: rgba(0, 174, 236, .18);
+      --aurora-2: rgba(251, 114, 153, .16);
+      --accent: #00AEEC;
+      --accent2: #FB7299;
+      --danger-text: #fca5a5;
+      --ok-text: #6ee7b7;
+    }
+    [data-theme="light"] {
+      --bg-page: #eef2f7;
+      --bg-card: rgba(255, 255, 255, .93);
+      --bg-soft: rgba(15, 23, 42, .035);
+      --bg-field: rgba(255, 255, 255, .96);
+      --bg-track: rgba(15, 23, 42, .09);
+      --bg-hover: rgba(15, 23, 42, .05);
+      --border: rgba(15, 23, 42, .10);
+      --border-strong: rgba(15, 23, 42, .18);
+      --text-1: #0f172a;
+      --text-2: rgba(15, 23, 42, .66);
+      --text-3: rgba(15, 23, 42, .52);
+      --text-4: rgba(15, 23, 42, .40);
+      --shadow-card: 0 18px 46px rgba(15, 23, 42, .10);
+      --aurora-1: rgba(0, 174, 236, .14);
+      --aurora-2: rgba(251, 114, 153, .18);
+      --accent: #0e8fc4;
+      --accent2: #d6336c;
+      --danger-text: #dc2626;
+      --ok-text: #047857;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg-page); color: var(--text-1);
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      display: flex; align-items: flex-start; justify-content: center;
+      padding: 40px 20px;
+      transition: background .3s ease, color .3s ease;
+    }
+    .aurora {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(600px 300px at 15% 0%, var(--aurora-1), transparent 65%),
+        radial-gradient(700px 340px at 90% 10%, var(--aurora-2), transparent 65%);
+    }
+    .wrap { width: 100%; max-width: 680px; position: relative; z-index: 1; }
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 22px;
+      backdrop-filter: blur(14px); box-shadow: var(--shadow-card);
+      padding: 28px 28px 22px;
+      transition: background .3s ease, border-color .3s ease;
+    }
+    @media (max-width: 480px) { body { padding: 18px 12px; } .card { padding: 20px 16px 16px; border-radius: 18px; } }
+
+    .head { display: flex; align-items: flex-start; gap: 14px; }
+    .logo {
+      flex-shrink: 0; width: 48px; height: 48px; border-radius: 16px; font-size: 24px;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, var(--accent), #0072a8);
+      box-shadow: 0 10px 22px rgba(0, 174, 236, .3);
+    }
+    .titles { min-width: 0; flex: 1; }
+    .titles h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
+    .titles p { margin: 4px 0 0; font-size: 13px; color: var(--text-2); line-height: 1.5; }
+    .icon-btn {
+      flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--bg-soft); color: var(--text-2);
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background .2s, color .2s;
+    }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text-1); }
+    .icon-btn svg { width: 17px; height: 17px; }
+    .back-btn {
+      flex-shrink: 0; padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 600;
+      text-decoration: none; color: var(--text-2); border: 1px solid var(--border);
+      background: var(--bg-soft); white-space: nowrap; transition: background .2s, color .2s;
+    }
+    .back-btn:hover { background: var(--bg-hover); color: var(--text-1); }
+    .hidden { display: none !important; }
+    [data-theme="light"] .icon-sun { display: block; }
+    [data-theme="light"] .icon-moon { display: none; }
+
+    /* ---- 拖拽区 ---- */
+    .drop {
+      margin-top: 24px; padding: 30px 16px; border-radius: 18px; text-align: center;
+      border: 1.5px dashed var(--border-strong); background: var(--bg-soft);
+      cursor: pointer; outline: none;
+      transition: border-color .2s, background .2s, transform .15s;
+    }
+    .drop:hover, .drop:focus-visible { border-color: var(--accent); background: rgba(0, 174, 236, .06); }
+    .drop.over { border-color: var(--accent); background: rgba(0, 174, 236, .12); transform: scale(.995); }
+    .drop-icon { font-size: 30px; line-height: 1; }
+    .drop-title { margin: 10px 0 0; font-size: 14px; font-weight: 600; color: var(--text-1); }
+    .drop-title b { color: var(--accent); }
+    .drop-sub { margin: 6px 0 0; font-size: 12px; color: var(--text-3); }
+
+    .toolbar { margin-top: 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .check { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-2); cursor: pointer; user-select: none; }
+    .check input { width: 16px; height: 16px; accent-color: var(--accent); }
+    .hint { font-size: 12px; color: var(--text-3); flex: 1 1 200px; min-width: 120px; }
+    .hint.err { color: var(--danger-text); }
+    .ghost-btn {
+      border: 1px solid var(--border); background: var(--bg-soft); color: var(--text-2);
+      border-radius: 9px; padding: 5px 11px; font-size: 12px; cursor: pointer;
+      transition: background .2s, color .2s;
+    }
+    .ghost-btn:hover { background: var(--bg-hover); color: var(--text-1); }
+
+    /* ---- 列表 ---- */
+    .list-head { margin-top: 22px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .list-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
+    .list-head h2 span { color: var(--accent); margin-left: 2px; }
+    .list-head .summary { font-size: 12px; color: var(--text-3); }
+    .list { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .row {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 14px;
+      padding: 11px 13px; transition: border-color .25s;
+    }
+    .row:hover { border-color: rgba(0, 174, 236, .35); }
+    .row-main { min-width: 0; flex: 1; }
+    .row-name { margin: 0; font-size: 12.5px; color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-msg { margin: 3px 0 0; font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge {
+      flex-shrink: 0; font-size: 11px; line-height: 1; padding: 5px 9px; border-radius: 999px;
+      border: 1px solid transparent; white-space: nowrap; color: #a3aab8;
+      border-color: rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .05);
+    }
+    .badge.working { color: #ffd08a; border-color: rgba(251, 146, 60, .4); background: rgba(251, 146, 60, .12); }
+    .badge.done { color: #6ee7b7; border-color: rgba(52, 211, 153, .3); background: rgba(52, 211, 153, .1); }
+    .badge.error { color: #fca5a5; border-color: rgba(239, 68, 68, .35); background: rgba(239, 68, 68, .12); }
+    [data-theme="light"] .badge { color: #64748b; border-color: rgba(15, 23, 42, .14); background: rgba(15, 23, 42, .04); }
+    [data-theme="light"] .badge.working { color: #b45309; border-color: rgba(251, 146, 60, .45); background: rgba(251, 146, 60, .12); }
+    [data-theme="light"] .badge.done { color: #047857; border-color: rgba(5, 150, 105, .3); background: rgba(5, 150, 105, .1); }
+    [data-theme="light"] .badge.error { color: #b91c1c; border-color: rgba(220, 38, 38, .3); background: rgba(220, 38, 38, .1); }
+    .dl-btn {
+      flex-shrink: 0; font-size: 11px; font-weight: 600; padding: 6px 12px; border-radius: 8px;
+      color: #052e2b; background: #5eead4; border: 0; cursor: pointer;
+      transition: filter .2s, opacity .2s;
+    }
+    .dl-btn:hover:not(:disabled) { filter: brightness(1.1); }
+    .dl-btn:disabled { opacity: .3; cursor: default; }
+    [data-theme="light"] .dl-btn { color: #fff; background: #0d9488; }
+
+    .foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .foot p { margin: 0 0 8px; font-size: 11px; line-height: 1.75; color: var(--text-3); }
+    .foot p:last-child { margin-bottom: 0; }
+    .foot b { color: var(--text-2); font-weight: 600; }
+  </style>
+</head>
+<body>
+<div class="aurora"></div>
+<main class="wrap">
+  <div class="card">
+    <header class="head">
+      <div class="logo">🎬</div>
+      <div class="titles">
+        <h1>本地 M4A 转 MP4</h1>
+        <p>纯浏览器本地封装 · 文件不上传 · 不重新编码 · 秒转无损</p>
+      </div>
+      <button id="themeBtn" class="icon-btn" type="button" title="切换深色/浅色">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/>
+        </svg>
+        <svg class="icon-sun hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+        </svg>
+      </button>
+      <a class="back-btn" href="/">← 返回首页</a>
+    </header>
+
+    <div id="dropZone" class="drop" tabindex="0" role="button" aria-label="选择或拖拽 m4a 文件">
+      <div class="drop-icon">📥</div>
+      <p class="drop-title">点击选择，或把 <b>.m4a</b> 文件拖到这里</p>
+      <p class="drop-sub">支持多选 · 一次最多 20 个 · 单个 ≤ 300MB · 全部在本机处理</p>
+      <input id="fileInput" type="file" multiple accept=".m4a,.m4b,.mp4,audio/mp4,audio/x-m4a" hidden />
+    </div>
+
+    <div class="toolbar">
+      <label class="check" for="autoDl"><input id="autoDl" type="checkbox" checked /> 完成后自动下载</label>
+      <span id="hint" class="hint">MP4 容器 + 原音频轨，音质零损失 · 不联网也能用</span>
+      <button id="clearBtn" class="ghost-btn hidden" type="button">清空列表</button>
+    </div>
+
+    <section id="listPanel" class="hidden">
+      <div class="list-head">
+        <h2>转换列表 <span id="count">0</span></h2>
+        <span id="summary" class="summary"></span>
+      </div>
+      <div id="list" class="list"></div>
+    </section>
+
+    <footer class="foot">
+      <p><b>M4A 转 MP4 做了什么？</b>M4A 本来就是「只装音频的 MP4 容器」，只是文件头品牌写成了 M4A / iso5 / dash。这里只把文件头改成通用 MP4 品牌（isom / mp41 / mp42），音频字节一个都不动 —— 所以音质零损失，也不用等转码，几百毫秒一个。</p>
+      <p>支持 B 站 DASH 音频（iso5 / dash 分片 m4a）和 iTunes、QQ 音乐等常见的渐进式 m4a。文件损坏、下载不完整或不是音频文件时会直接提示原因。</p>
+      <p>全程在浏览器内存里完成，不联网、不上传、不落盘；转换结果按 <b>原文件名.mp4</b> 保存。</p>
+    </footer>
+  </div>
+</main>
+
+<script src="./m4a2mp4.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {
+    drop: $('dropZone'), input: $('fileInput'), list: $('list'), listPanel: $('listPanel'),
+    count: $('count'), summary: $('summary'), hint: $('hint'), autoDl: $('autoDl'),
+    clearBtn: $('clearBtn'), themeBtn: $('themeBtn')
+  };
+  var MAX_FILES = 20;
+  var MAX_BYTES = 300 * 1024 * 1024;
+  var items = [];
+  var busy = false;
+
+  /* ---------------- 主题切换 ---------------- */
+  function currentTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  }
+  function syncThemeIcon() {
+    var light = currentTheme() === 'light';
+    var sun = document.querySelector('.icon-sun');
+    var moon = document.querySelector('.icon-moon');
+    if (sun) sun.classList.toggle('hidden', !light);
+    if (moon) moon.classList.toggle('hidden', light);
+  }
+  if (el.themeBtn) {
+    el.themeBtn.addEventListener('click', function () {
+      var next = currentTheme() === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('bili_theme', next); } catch (e) {}
+      syncThemeIcon();
+    });
+  }
+  syncThemeIcon();
+
+  /* ---------------- 小工具 ---------------- */
+  function fmtSize(n) {
+    if (!n && n !== 0) return '';
+    if (n >= 1048576) return (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+  function fmtDur(sec) {
+    if (!sec || sec < 0) return '';
+    var s = Math.round(sec);
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    if (m >= 60) return Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60) + ':' + (r < 10 ? '0' : '') + r;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function setHint(text, isErr) {
+    el.hint.textContent = text || '';
+    el.hint.className = 'hint' + (isErr ? ' err' : '');
+  }
+  function readArrayBuffer(file) {
+    if (file.arrayBuffer) return file.arrayBuffer();
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = function () { reject(new Error('读取文件失败')); };
+      fr.readAsArrayBuffer(file);
+    });
+  }
+  function revokeItem(it) {
+    if (it && it.blobUrl) {
+      try { URL.revokeObjectURL(it.blobUrl); } catch (e) {}
+      it.blobUrl = '';
+    }
+  }
+
+  /* ---------------- 列表渲染 ---------------- */
+  function makeItem(file) {
+    return {
+      file: file, name: file.name || 'audio.m4a', size: file.size || 0,
+      status: 'queued', msg: '等待转换…', outName: '', blobUrl: '', downloaded: false,
+      node: null, badge: null, msgEl: null, btn: null
+    };
+  }
+
+  function renderRow(it) {
+    var row = document.createElement('div');
+    row.className = 'row';
+
+    var main = document.createElement('div');
+    main.className = 'row-main';
+    var name = document.createElement('p');
+    name.className = 'row-name';
+    name.textContent = it.name + ' · ' + fmtSize(it.size);   // textContent 防注入
+    var msg = document.createElement('p');
+    msg.className = 'row-msg';
+    msg.textContent = it.msg;
+    main.appendChild(name);
+    main.appendChild(msg);
+
+    var badge = document.createElement('span');
+    badge.className = 'badge queued';
+    badge.textContent = '排队中';
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dl-btn';
+    btn.textContent = '下载';
+    btn.disabled = true;
+    btn.addEventListener('click', function () {
+      if (it.status === 'done' && it.blobUrl) triggerDownload(it);
+    });
+
+    row.appendChild(main);
+    row.appendChild(badge);
+    row.appendChild(btn);
+    it.node = row; it.badge = badge; it.msgEl = msg; it.btn = btn;
+    el.list.appendChild(row);
+  }
+
+  function setRow(it, status, stage, msg) {
+    it.status = status;
+    it.badge.textContent = stage;
+    it.badge.className = 'badge ' + status;
+    if (msg) { it.msg = msg; it.msgEl.textContent = msg; }
+  }
+
+  function updateSummary() {
+    var total = items.length;
+    var done = items.filter(function (x) { return x.status === 'done'; }).length;
+    var failed = items.filter(function (x) { return x.status === 'error'; }).length;
+    var working = total - done - failed;
+    el.count.textContent = String(total);
+    el.summary.textContent = total
+      ? '完成 ' + done + ' · 失败 ' + failed + ' · 处理中 ' + working
+      : '';
+    el.listPanel.classList.toggle('hidden', !total);
+    el.clearBtn.classList.toggle('hidden', !total);
+  }
+
+  function triggerDownload(it) {
+    if (!it.blobUrl) return;
+    var a = document.createElement('a');
+    a.href = it.blobUrl;
+    a.download = it.outName || 'audio.mp4';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    it.msgEl.textContent = it.msg + ' · 已交给浏览器保存';
+  }
+
+  /* ---------------- 转换 ---------------- */
+  async function convertOne(it) {
+    if (!window.M4a2Mp4 || typeof window.M4a2Mp4.remux !== 'function') {
+      setRow(it, 'error', '失败', '封装脚本没加载成功，请刷新页面重试');
+      return;
+    }
+    setRow(it, 'working', '转换中', '正在读取文件…');
+    try {
+      var buf = await readArrayBuffer(it.file);
+      var res = window.M4a2Mp4.remux(new Uint8Array(buf));
+      buf = null;
+      if (!res || !res.ok) throw new Error((res && res.error) || '转换失败');
+      var data = res.data;
+      var blob = new Blob([data], { type: 'video/mp4' });
+      revokeItem(it);
+      it.blobUrl = URL.createObjectURL(blob);
+      it.outName = it.name.replace(/\.[^.]+$/, '') + '.mp4';
+
+      var info = res.info || {};
+      var note = [];
+      if (info.duration) note.push(fmtDur(info.duration));
+      if (info.channels) note.push(info.channels === 1 ? '单声道' : info.channels + ' 声道');
+      if (info.sampleRate) note.push((info.sampleRate / 1000).toFixed(info.sampleRate % 1000 ? 1 : 0) + ' kHz');
+      var head = res.changed === false ? '已是 MP4 品牌，直接输出' : '无损封装完成';
+      var msg = head + (note.length ? ' · ' + note.join(' · ') : '') + ' → ' + fmtSize(data.byteLength);
+      it.msg = msg;
+      setRow(it, 'done', '完成', msg);
+      it.btn.disabled = false;
+      it.btn.textContent = '下载';
+      it.btn.title = '保存为 ' + it.outName;
+
+      if (el.autoDl.checked && !it.downloaded) {
+        it.downloaded = true;
+        var doneCount = items.filter(function (x) { return x.downloaded; }).length;
+        setTimeout(function () {
+          if (it.blobUrl && !it.downloaded2) {
+            it.downloaded2 = true;
+            triggerDownload(it);
+          }
+        }, 160 + Math.max(0, doneCount - 1) * 420);
+      }
+    } catch (err) {
+      var msg2 = (err && err.message) || '转换失败';
+      setRow(it, 'error', '失败', msg2);
+      it.btn.disabled = true;
+    }
+  }
+
+  async function processQueue() {
+    if (busy) return;
+    busy = true;
+    try {
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (it.status === 'queued') await convertOne(it);
+        updateSummary();
+      }
+    } finally {
+      busy = false;
+    }
+    updateSummary();
+    var failed = items.filter(function (x) { return x.status === 'error'; }).length;
+    if (items.length && !failed) setHint('全部转换完成：' + items.length + ' 个文件 · 点击「下载」可再次保存');
+    else if (failed) setHint('完成 ' + (items.length - failed) + ' 个，' + failed + ' 个失败（原因见列表）', true);
+  }
+
+  /* ---------------- 添加文件 ---------------- */
+  function addFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    if (busy) { setHint('正在转换中，请等当前文件完成后再添加', true); return; }
+
+    var accepted = [];
+    var rejected = 0;
+    files.forEach(function (f) {
+      var name = f.name || '';
+      if (!/\.(m4a|m4b|mp4)$/i.test(name)) { rejected++; return; }
+      if (f.size > MAX_BYTES || f.size < 16) { rejected++; return; }
+      accepted.push(f);
+    });
+
+    var room = MAX_FILES - items.length;
+    if (room <= 0) {
+      setHint('列表已满（一次最多 ' + MAX_FILES + ' 个），请先转换完并清空再添加', true);
+      return;
+    }
+    if (accepted.length > room) {
+      rejected += accepted.length - room;
+      accepted = accepted.slice(0, room);
+    }
+    if (!accepted.length) {
+      setHint(rejected ? '没有可转换的文件：只支持 .m4a / .m4b / .mp4，且单个不超过 300MB' : '没有选择文件', true);
+      return;
+    }
+
+    accepted.forEach(function (f) {
+      var it = makeItem(f);
+      items.push(it);
+      renderRow(it);
+    });
+    updateSummary();
+    setHint((rejected ? '已忽略 ' + rejected + ' 个不支持的文件 · ' : '') + '开始转换 ' + accepted.length + ' 个文件…');
+    processQueue();
+  }
+
+  /* ---------------- 事件 ---------------- */
+  el.drop.addEventListener('click', function () { el.input.click(); });
+  el.drop.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.input.click(); }
+  });
+  el.input.addEventListener('change', function () {
+    addFiles(el.input.files);
+    el.input.value = '';          // 允许重复选择同一个文件
+  });
+  ['dragenter', 'dragover'].forEach(function (evt) {
+    el.drop.addEventListener(evt, function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      el.drop.classList.add('over');
+    });
+  });
+  ['dragleave', 'dragend'].forEach(function (evt) {
+    el.drop.addEventListener(evt, function (e) {
+      e.preventDefault();
+      el.drop.classList.remove('over');
+    });
+  });
+  el.drop.addEventListener('drop', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    el.drop.classList.remove('over');
+    var dt = e.dataTransfer;
+    if (dt && dt.files) addFiles(dt.files);
+  });
+  // 拖到页面其他地方不要让浏览器直接打开文件
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+  el.clearBtn.addEventListener('click', function () {
+    if (busy) { setHint('转换中，完成后才能清空列表', true); return; }
+    items.forEach(revokeItem);
+    items = [];
+    el.list.innerHTML = '';
+    updateSummary();
+    setHint('已清空，可继续添加文件');
+  });
+
+  window.addEventListener('beforeunload', function () {
+    items.forEach(revokeItem);
+  });
+})();
+</script>
+</body>
+</html>

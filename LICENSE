@@ -1,6 +1,6 @@
-MIT License
+MIT License (with Non-Commercial Addendum)
 
-Copyright (c) 2026 zheng666513
+Copyright (c) 2026 BiliAudio Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,3 +19,36 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---------------------------------------------------------------------------
+Non-Commercial Addendum（非商业使用附加条款）
+
+In addition to the conditions of the MIT License above, the following
+restriction applies (the "Non-Commercial Restriction"):
+
+1. The Software and any derivative works may NOT be used, in whole or in part,
+   for any commercial purpose. "Commercial purpose" includes, without
+   limitation: selling the Software or services based on it, paid products,
+   advertising- or subscription-supported services, and internal business
+   operations intended to generate revenue.
+2. You may not remove or alter this Non-Commercial Restriction or the
+   copyright and license notices contained in the Software.
+3. If any provision of this Addendum is held to be unenforceable, the
+   remaining provisions of the MIT License above shall remain in full force
+   and effect.
+
+For commercial licensing, please contact the copyright holder.
+
+---------------------------------------------------------------------------
+The Software is provided for personal learning, research and backup only.
+You are responsible for complying with the terms of service of any third-party
+platform and with applicable laws. The authors are not responsible for account
+restrictions, account bans, data loss, or copyright disputes arising from use.
+
+<!--
+彩蛋 / Easter Egg：
+  如果你一字不差地读到了这里——谢谢你是个认真的人。
+  愿你耳机里永远有好听的歌，愿每一次下载都不被 412 打扰，
+  也愿你永远不需要去处理「账号封禁」这四个字。
+  —— BiliAudio Contributors, 2026
+-->
